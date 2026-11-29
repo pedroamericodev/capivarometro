@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; connect-src http://127.0.0.1:5000 http://localhost:5000; img-src 'self' data:; object-src 'none'; base-uri 'none'">
+  <title>Capivarômetro</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="page">
+    <header class="brand">
+      <svg class="brand-mark" aria-hidden="true" viewBox="0 0 44 44" fill="none" stroke-linecap="round" stroke-width="4">
+        <path d="M6 30 A16 16 0 0 1 38 30" stroke="#323A43"></path>
+        <path d="M6 30 A16 16 0 0 1 28 15.2" stroke="#7DD181"></path>
+        <path d="M22 30 L30 17" stroke="#ECEEF0" stroke-width="3"></path>
+        <circle cx="22" cy="30" r="3" fill="#ECEEF0" stroke="none"></circle>
+      </svg>
+      <div>
+        <h1>Capivarômetro</h1>
+        <p>Quem vence a partida de xadrez, antes e durante o jogo</p>
+      </div>
+    </header>
+
+    <div id="api-error" class="banner" role="alert" hidden>
+      <div>
+        <strong>Não foi possível falar com o servidor</strong>
+        <span>Confira se a API do Capivarômetro está rodando e tente de novo.</span>
+      </div>
+      <button type="button" id="api-retry" class="button button-outline">Tentar de novo</button>
+    </div>
+
+    <main class="columns">
+      <section class="column column-form" aria-labelledby="title-form">
+        <h2 id="title-form">1. Antes da partida</h2>
+        <div class="card">
+          <form id="predict-form" novalidate>
+            <div class="form-head">
+              <span class="eyebrow">Rating</span>
+              <span class="hint">de 800 a 2700</span>
+            </div>
+
+            <div class="rating-row">
+              <label for="white-rating" class="side-label">
+                <svg class="pawn pawn-white" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="6.5" r="3.5"></circle><path d="M8.5 19c0-4 1.5-5.5 1.5-8h4c0 2.5 1.5 4 1.5 8z"></path><rect x="6" y="19" width="12" height="3" rx="1"></rect></svg>
+                Brancas
+              </label>
+              <input id="white-slider" class="rating-bar rating-bar-white" type="range" min="800" max="2700" step="10" value="1600" aria-label="Ajustar o rating das brancas">
+              <input id="white-rating" class="rating-input" type="number" min="800" max="2700" step="1" value="1600" inputmode="numeric" aria-describedby="white-error">
+            </div>
+            <p id="white-error" class="field-error" hidden></p>
+
+            <div class="rating-row">
+              <label for="black-rating" class="side-label">
+                <svg class="pawn pawn-black" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="6.5" r="3.5"></circle><path d="M8.5 19c0-4 1.5-5.5 1.5-8h4c0 2.5 1.5 4 1.5 8z"></path><rect x="6" y="19" width="12" height="3" rx="1"></rect></svg>
+                Pretas
+              </label>
+              <input id="black-slider" class="rating-bar rating-bar-black" type="range" min="800" max="2700" step="10" value="1225" aria-label="Ajustar o rating das pretas">
+              <input id="black-rating" class="rating-input" type="number" min="800" max="2700" step="1" value="1225" inputmode="numeric" aria-describedby="black-error">
+            </div>
+            <p id="black-error" class="field-error" hidden></p>
+
+            <div class="rating-row tempo-row">
+              <span class="side-label">
+                <label for="time-control">Ritmo</label>
+                <button type="button" id="tempo-info-button" class="info-button" aria-label="O que é ritmo?" aria-expanded="false" aria-controls="tempo-info">i</button>
+              </span>
+              <select id="time-control">
+                <option value="10+0">10+0</option>
+                <option value="10+5" selected>10+5</option>
+                <option value="15+0">15+0</option>
+                <option value="15+15">15+15</option>
+                <option value="5+5">5+5</option>
+                <option value="5+8">5+8</option>
+                <option value="8+0">8+0</option>
+                <option value="15+10">15+10</option>
+                <option value="20+0">20+0</option>
+                <option value="30+0">30+0</option>
+              </select>
+            </div>
+            <button type="submit" id="predict-button" class="button button-primary button-wide">Calcular</button>
+            <p id="tempo-info" class="tooltip" hidden>Ritmo é o tempo de cada jogador: minutos no relógio + segundos ganhos a cada lance. Em 10+5, são 10 minutos e mais 5 segundos por lance.</p>
+          </form>
+
+          <div id="prediction" class="prediction" hidden>
+            <div class="donuts">
+              <figure class="donut">
+                <svg id="donut-model" role="img" viewBox="0 0 120 120">
+                  <circle class="donut-track" cx="60" cy="60" r="50"></circle>
+                  <circle class="donut-value" cx="60" cy="60" r="50" transform="rotate(-90 60 60)"></circle>
+                  <text class="donut-number" x="60" y="62" text-anchor="middle"></text>
+                  <text class="donut-caption" x="60" y="80" text-anchor="middle">brancas</text>
+                </svg>
+                <figcaption>
+                  <strong>Modelo treinado</strong>
+                  <span class="hint">partidas reais</span>
+                  <span id="model-black" class="other-side"></span>
+                </figcaption>
+              </figure>
+              <figure class="donut">
+                <svg id="donut-elo" role="img" viewBox="0 0 120 120">
+                  <circle class="donut-track" cx="60" cy="60" r="50"></circle>
+                  <circle class="donut-value" cx="60" cy="60" r="50" transform="rotate(-90 60 60)"></circle>
+                  <text class="donut-number" x="60" y="62" text-anchor="middle"></text>
+                  <text class="donut-caption" x="60" y="80" text-anchor="middle">brancas</text>
+                </svg>
+                <figcaption>
+                  <strong>Fórmula Elo</strong>
+                  <span class="hint">teoria do rating</span>
+                  <span id="elo-black" class="other-side"></span>
+                </figcaption>
+              </figure>
+            </div>
+            <p id="prediction-note" class="note"></p>
+            <button type="button" id="similar-button" class="button button-outline button-wide">Ver partidas reais parecidas</button>
+          </div>
+          <p id="prediction-loading" class="loading" role="status" hidden>Calculando a chance...</p>
+        </div>
+      </section>
+
+      <section id="similar-section" class="column column-similar" aria-labelledby="title-similar" hidden>
+        <h2 id="title-similar">2. Partidas reais parecidas</h2>
+        <p class="lead">Partidas que o modelo nunca viu, com ratings a até 50 pontos dos seus.</p>
+        <p id="similar-loading" class="loading" role="status" hidden>Buscando partidas...</p>
+        <div id="similar-empty" class="card empty" hidden>
+          <strong>Nenhuma partida com esses ratings</strong>
+          <span id="similar-empty-text"></span>
+        </div>
+        <div id="similar-content" hidden>
+          <div class="tiles">
+            <div class="tile"><span id="tile-count" class="tile-number"></span><span class="hint">partidas encontradas</span></div>
+            <div class="tile"><span id="tile-real" class="tile-number"></span><span class="hint">as brancas venceram</span></div>
+            <div class="tile"><span id="tile-model" class="tile-number"></span><span class="hint">o modelo previa para as brancas</span></div>
+          </div>
+          <div class="table-box">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Brancas</th>
+                  <th scope="col">Pretas</th>
+                  <th scope="col">Ritmo</th>
+                  <th scope="col">Modelo previa (brancas)</th>
+                  <th scope="col">Venceram</th>
+                  <th scope="col">Acertou?</th>
+                  <th scope="col"><span class="visually-hidden">Abrir</span></th>
+                </tr>
+              </thead>
+              <tbody id="games-body"></tbody>
+            </table>
+          </div>
+          <p id="similar-footnote" class="hint"></p>
+        </div>
+      </section>
+
+      <section id="detail-section" class="column column-detail" aria-labelledby="title-detail" hidden>
+        <h2 id="title-detail">3. A partida, lance a lance</h2>
+        <p id="detail-loading" class="loading" role="status" hidden>Abrindo a partida...</p>
+        <div id="detail-content" class="card detail" hidden>
+          <div class="detail-head">
+            <div class="players">
+              <div class="player">
+                <svg class="king king-white" aria-hidden="true" viewBox="0 0 24 24"><path class="king-cross" d="M12 2v5M9.5 4.5h5"></path><path d="M12 8c-6 0-7.5 5-5 11h10c2.5-6 1-11-5-11z"></path><rect x="5.5" y="19" width="13" height="3" rx="1"></rect></svg>
+                <div><span class="eyebrow muted">Brancas</span><span id="detail-white" class="player-rating"></span></div>
+              </div>
+              <span class="versus">x</span>
+              <div class="player">
+                <svg class="king king-black" aria-hidden="true" viewBox="0 0 24 24"><path class="king-cross" d="M12 2v5M9.5 4.5h5"></path><path d="M12 8c-6 0-7.5 5-5 11h10c2.5-6 1-11-5-11z"></path><rect x="5.5" y="19" width="13" height="3" rx="1"></rect></svg>
+                <div><span class="eyebrow muted">Pretas</span><span id="detail-black" class="player-rating"></span></div>
+              </div>
+              <dl class="facts">
+                <div><dt>Ritmo</dt><dd id="detail-tempo"></dd></div>
+                <div><dt>Duração</dt><dd id="detail-length"></dd></div>
+                <div><dt>Final</dt><dd id="detail-ending"></dd></div>
+              </dl>
+            </div>
+            <div class="badges">
+              <span id="badge-winner" class="badge"></span>
+              <span id="badge-model" class="badge"></span>
+            </div>
+          </div>
+
+          <div class="chart-block">
+            <div class="chart-labels"><span>Chance de vitória das brancas, lance a lance</span><span>100%</span></div>
+            <div class="chart">
+              <svg id="chart" role="img" viewBox="0 0 1000 260" preserveAspectRatio="none">
+                <path id="chart-area" class="chart-area"></path>
+                <path id="chart-line" class="chart-line"></path>
+                <path class="chart-half" d="M0 130 H1000"></path>
+                <path id="chart-marker" class="chart-marker"></path>
+              </svg>
+              <span class="chart-half-label">50%</span>
+              <span id="chart-flag" class="chart-flag" hidden></span>
+            </div>
+            <div class="chart-labels"><span>Lance 1</span><span id="chart-last"></span></div>
+          </div>
+
+          <div id="turning" class="callout"></div>
+
+          <div>
+            <h3>Lances</h3>
+            <ol id="moves" class="moves"></ol>
+          </div>
+
+          <details class="more">
+            <summary>Informações adicionais: o que é capivarada e o que o modelo enxerga</summary>
+            <div class="more-grid">
+              <div>
+                <h3>O que é capivarada?</h3>
+                <p>É a gíria do xadrez para o erro grosseiro que entrega a partida, como deixar a dama ser capturada. O favorito pelo rating perde mais vezes do que a teoria diz, e quase sempre é por um lance assim.</p>
+              </div>
+              <div>
+                <h3>O que o modelo enxerga</h3>
+                <p>Só os ratings, o ritmo, o número do lance e a contagem de peças. Ele não entende a posição: por isso o gráfico anda em degraus e só reage quando uma peça sai do tabuleiro.</p>
+              </div>
+            </div>
+          </details>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      Dados: partidas do Lichess (CC0), com os jogadores pseudonimizados. MVP da sprint Qualidade de Software, Segurança e Sistemas Inteligentes (PUC-Rio).
+    </footer>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
